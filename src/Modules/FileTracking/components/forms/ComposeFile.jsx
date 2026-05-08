@@ -31,9 +31,7 @@ import {
   createFileRoute,
   getUsernameRoute,
   createDraftRoute,
-} from "../../../routes/filetrackingRoutes";
-
-axios.defaults.withCredentials = true;
+} from "../../services/api";
 
 export default function Compose() {
   const [files, setFiles] = React.useState([]);
@@ -86,8 +84,14 @@ export default function Compose() {
     setRemarks("");
   };
   useEffect(() => {
-    setDesignation(roles);
-  }, [roles]);
+    const primary =
+      (typeof uploaderRole === "string" && uploaderRole.trim()) ||
+      (Array.isArray(roles) && roles.length && typeof roles[0] === "string"
+        ? roles[0]
+        : "") ||
+      "";
+    setDesignation(primary);
+  }, [roles, uploaderRole]);
 
   useEffect(() => {
     let isMounted = true;
@@ -112,12 +116,15 @@ export default function Compose() {
       }
     };
 
-    if (receiver_username) {
-      getUsernameSuggestion();
-    }
+    const timer = setTimeout(() => {
+      if (receiver_username) {
+        getUsernameSuggestion();
+      }
+    }, 400);
 
     return () => {
       isMounted = false;
+      clearTimeout(timer);
     };
   }, [receiver_username, token]);
 
@@ -170,21 +177,45 @@ export default function Compose() {
       });
       postSubmit();
     } catch (err) {
-      console.log(err);
+      const detail =
+        err.response?.data?.detail ||
+        err.response?.data?.message ||
+        err.message ||
+        "Could not save draft.";
+      notifications.show({
+        title: "Draft save failed",
+        message: String(detail),
+        color: "red",
+        position: "top-center",
+      });
+      console.error(err);
     }
+  };
+
+  const senderDesignation = () => {
+    if (typeof designation === "string" && designation.trim()) {
+      return designation.trim();
+    }
+    if (typeof uploaderRole === "string" && uploaderRole.trim()) {
+      return uploaderRole.trim();
+    }
+    if (Array.isArray(roles) && roles.length && typeof roles[0] === "string") {
+      return roles[0].trim();
+    }
+    return "";
   };
 
   const handleCreateFile = () => {
     if (
-      files.length === 0 ||
-      !subject ||
-      !description ||
-      !receiver_username ||
+      !subject?.trim() ||
+      !description?.trim() ||
+      !receiver_username?.trim() ||
       !receiver_designation
     ) {
       notifications.show({
         title: "Incomplete Form",
-        message: "Please fill out all required fields before submitting.",
+        message:
+          "Please fill out all required fields (subject, description, recipient, and receiver designation).",
         color: "red",
         position: "top-center",
       });
@@ -211,7 +242,7 @@ export default function Compose() {
       }
       formData.append("subject", subject);
       formData.append("description", description);
-      formData.append("designation", designation);
+      formData.append("designation", senderDesignation());
       formData.append("receiver_username", receiver_username);
       formData.append("receiver_designation", receiver_designation);
       formData.append("src_module", module);
@@ -231,7 +262,19 @@ export default function Compose() {
         postSubmit();
       }
     } catch (err) {
-      console.log(err);
+      const detail =
+        err.response?.data?.detail ||
+        err.response?.data?.message ||
+        (typeof err.response?.data === "string" ? err.response.data : null) ||
+        err.message ||
+        "Could not send file. Check sender designation matches your account and receiver fields exist.";
+      notifications.show({
+        title: "Submit failed",
+        message: String(detail),
+        color: "red",
+        position: "top-center",
+      });
+      console.error(err);
     }
   };
 
@@ -457,7 +500,7 @@ export default function Compose() {
             </Grid.Col>
             <Grid.Col span={7}>
               <Text>
-                {username} [{designation}]
+                {username} [{senderDesignation()}]
               </Text>
             </Grid.Col>
 

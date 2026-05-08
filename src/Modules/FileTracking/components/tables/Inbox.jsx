@@ -26,17 +26,15 @@ import {
   CaretDown,
   ArrowsDownUp,
   MagnifyingGlass,
+  ArrowClockwise,
+  Folder,
 } from "@phosphor-icons/react";
 import axios from "axios";
 import { useSelector } from "react-redux";
 import { notifications } from "@mantine/notifications";
 import { useMediaQuery } from "@mantine/hooks";
-import { ArrowClockwise, FolderNotch } from "phosphor-react";
-import View from "./ViewFile";
-import {
-  getFilesRoute,
-  createArchiveRoute,
-} from "../../../routes/filetrackingRoutes";
+import View from "../common/ViewFile";
+import { getFilesRoute, createArchiveRoute } from "../../services/api";
 
 export default function Inboxfunc() {
   const [files, setFiles] = useState([]);
@@ -208,7 +206,7 @@ export default function Inboxfunc() {
         {filteredFiles.length === 0 && (
           <Center style={{ height: "200px" }}>
             <Stack align="center" spacing="xs">
-              <FolderNotch size={48} color={theme.colors.gray[5]} />
+              <Folder size={48} color={theme.colors.gray[5]} />
               <Text c="dimmed" size="lg">
                 No files in Inbox!
               </Text>
@@ -274,7 +272,9 @@ export default function Inboxfunc() {
                     {file.uploader_designation}
                   </Text>
                   <Text size="sm" color="dimmed">
-                    {convertDate(file.upload_date)}
+                    Uploaded: {convertDate(file.upload_date)}
+                    <br />
+                    Received: {convertDate(file.receive_date)}
                   </Text>
                 </Group>
 
@@ -450,7 +450,11 @@ export default function Inboxfunc() {
                         height: "36px",
                       }}
                     >
-                      {convertDate(file.upload_date)}
+                      Uploaded: {convertDate(file.upload_date)}
+                      <br />
+                      <span style={{ fontWeight: 500, color: "#1976d2" }}>
+                        Received: {convertDate(file.receive_date)}
+                      </span>
                     </td>
                     <td
                       style={{
@@ -498,7 +502,7 @@ export default function Inboxfunc() {
         ) : (
           <Center style={{ height: "200px" }}>
             <Stack align="center" spacing="xs">
-              <FolderNotch size={48} color={theme.colors.gray[5]} />
+              <Folder size={48} color={theme.colors.gray[5]} />
               <Text c="dimmed" size="lg">
                 No files in Inbox!
               </Text>

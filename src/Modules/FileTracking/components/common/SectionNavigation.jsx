@@ -1,15 +1,14 @@
 import React, { useState } from "react";
 import { Group, Text, Box, Container } from "@mantine/core";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
-// eslint-disable-next-line import/no-unresolved
 import { useDispatch } from "react-redux";
-import Compose from "./ComposeFile";
-import Outboxfunc from "./Outbox";
-import Inboxfunc from "./Inbox";
-import Draft from "./Drafts";
-import ArchiveFiles from "./Archive";
-import { setActiveTab_ } from "../../../redux/moduleslice";
-import classes from "../../Dashboard/Dashboard.module.css";
+import Compose from "../forms/ComposeFile";
+import Outboxfunc from "../tables/Outbox";
+import Inboxfunc from "../tables/Inbox";
+import Draft from "../tables/Drafts";
+import ArchiveFiles from "../tables/Archive";
+import { setActiveTab_ } from "../../../../redux/moduleslice";
+import classes from "../../../Dashboard/Dashboard.module.css";
 
 const sections = ["Compose File", "Drafts", "Inbox", "Outbox", "Archive"];
 
@@ -33,22 +32,20 @@ export default function SectionNavigation() {
   const navigateLeft = () => {
     const currentIndex = sections.indexOf(activeSection);
     const previousIndex =
-      (currentIndex - 1 + sections.length) % sections.length; // Wrap around to the last tab
+      (currentIndex - 1 + sections.length) % sections.length;
     handleSelection(sections[previousIndex]);
   };
 
   const navigateRight = () => {
     const currentIndex = sections.indexOf(activeSection);
-    const nextIndex = (currentIndex + 1) % sections.length; // Wrap around to the first tab
+    const nextIndex = (currentIndex + 1) % sections.length;
     handleSelection(sections[nextIndex]);
   };
 
-  // Get the component for the active section
   const ActiveComponent = sectionComponents[activeSection];
 
   return (
     <Container size="xl" ml="-4" mt="1rem">
-      {/* Section navigation */}
       <Group
         spacing={0}
         style={{
@@ -59,8 +56,8 @@ export default function SectionNavigation() {
           borderBottom: "2px solid #E2E8F0",
         }}
       >
-        {/* Left arrow button */}
         <button
+          type="button"
           onClick={navigateLeft}
           style={{
             background: "#E2E8F0",
@@ -92,7 +89,6 @@ export default function SectionNavigation() {
                   ? "rgba(150, 200, 255, 0.3)"
                   : "transparent",
               color: activeSection === section ? "#15ABFF" : "#000000",
-              // fontWeight: activeSection === section ? "600" : "normal",
               borderBottom:
                 activeSection === section
                   ? "2.5px solid #007ACC"
@@ -104,12 +100,12 @@ export default function SectionNavigation() {
             {section}
           </Text>
         ))}
-        {/* Right arrow button */}
         <button
+          type="button"
           onClick={navigateRight}
           style={{
             background: "#E2E8F0",
-            border: "1.5px solid black", // Black border added
+            border: "1.5px solid black",
             cursor: "pointer",
             padding: "2.5px",
             borderRadius: "50%",
@@ -124,12 +120,10 @@ export default function SectionNavigation() {
         </button>
       </Group>
 
-      {/* Render the active section component */}
       <Box
         mt="md"
         style={{
           color: "#F5F7F8",
-          // border: "2px solid rgba(0, 0, 0, 0.3)",
           width: "100%",
           overflow: "auto",
           display: "flex",

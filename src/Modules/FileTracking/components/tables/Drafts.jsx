@@ -31,12 +31,12 @@ import { notifications } from "@mantine/notifications";
 import { useMediaQuery } from "@mantine/hooks";
 import axios from "axios";
 import { useSelector } from "react-redux";
-import EditDraft from "./EditDraft";
+import EditDraft from "../forms/EditDraft";
 import {
   createArchiveRoute,
-  createFileRoute,
+  fileDetailUrl,
   getDraftRoute,
-} from "../../../routes/filetrackingRoutes";
+} from "../../services/api";
 
 export default function Draft() {
   const [files, setFiles] = useState([]);
@@ -120,7 +120,7 @@ export default function Draft() {
   };
 
   const handleDeleteFile = async (fileID) => {
-    await axios.delete(`${createFileRoute}${fileID}`, {
+    await axios.delete(fileDetailUrl(fileID), {
       withCredentials: true,
       headers: {
         Authorization: `Token ${token}`,

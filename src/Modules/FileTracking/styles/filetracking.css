@@ -1,0 +1,14 @@
+/* File Tracking module layout */
+
+.filetracking-layout {
+  display: flex;
+  flex-direction: row;
+  height: 80vh;
+  overflow: hidden;
+}
+
+.filetracking-main {
+  flex: 7.5;
+  height: 100%;
+  overflow: hidden;
+}

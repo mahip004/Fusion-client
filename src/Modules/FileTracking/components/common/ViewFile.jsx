@@ -53,15 +53,16 @@ import {
 } from "@phosphor-icons/react";
 import { useSelector } from "react-redux";
 import { useMediaQuery } from "@mantine/hooks";
-import { InfoCircle } from "tabler-icons-react";
 import {
-  createFileRoute,
+  createArchiveRoute,
   designationsRoute,
   forwardFileRoute,
+  fileDetailUrl,
   getUsernameRoute,
-  historyRoute,
-} from "../../../routes/filetrackingRoutes";
-import { host } from "../../../routes/globalRoutes";
+  historyUrl,
+  host,
+  amendFileRoute,
+} from "../../services/api";
 
 export default function ViewFile({
   onBack,
@@ -81,6 +82,7 @@ export default function ViewFile({
   const [files, setFiles] = useState(null);
   const [remarks, setRemarks] = useState("");
   const [isForwarding, setIsForwarding] = useState(false);
+  const [isReturning, setIsReturning] = useState(false);
   const [opened, setOpened] = useState(false);
   const [selectedRemarks, setSelectedRemarks] = useState("");
   const token = localStorage.getItem("authToken");
@@ -102,7 +104,48 @@ export default function ViewFile({
   const isTablet = useMediaQuery(`(max-width: ${theme.breakpoints.md})`);
 
   const downloadAttachment = (url) => {
-    window.open(`${host}${url}`, "_blank");
+    if (!url) return;
+    const raw = String(url).trim();
+    let finalUrl = raw;
+    if (/^https?:\/\//i.test(raw)) {
+      finalUrl = raw;
+    } else if (/^https?:\/\//i.test(raw.replace(/^https?:\/\//i, ""))) {
+      finalUrl = raw.replace(/^https?:\/\//i, "http://");
+    } else {
+      finalUrl = `${host}${raw.startsWith("/") ? raw : `/${raw}`}`;
+    }
+    window.open(finalUrl, "_blank");
+  };
+
+  const handleArchiveAsOwner = async () => {
+    try {
+      await axios.post(
+        `${createArchiveRoute}`,
+        { file_id: fileID },
+        {
+          headers: {
+            Authorization: `Token ${token}`,
+            "Content-Type": "application/json",
+          },
+        },
+      );
+      notifications.show({
+        title: "File archived",
+        message: "The file has been archived successfully.",
+        color: "green",
+      });
+      updateFiles?.();
+      onBack?.();
+    } catch (err) {
+      const detail =
+        err.response?.data?.detail || err.message || "Failed to archive file.";
+      notifications.show({
+        title: "Archive failed",
+        message: String(detail),
+        color: "red",
+      });
+      console.error(err);
+    }
   };
 
   const previewRemarks = fileContent
@@ -160,7 +203,7 @@ export default function ViewFile({
       setLoading(true);
       try {
         // Fetch file first
-        const fileResponse = await axios.get(`${createFileRoute}${fileID}`, {
+        const fileResponse = await axios.get(fileDetailUrl(fileID), {
           withCredentials: true,
           headers: {
             Authorization: `Token ${token}`,
@@ -170,7 +213,7 @@ export default function ViewFile({
         setSelectedForwardFile(fileResponse.data);
 
         // Fetch history after file is fetched
-        const historyResponse = await axios.get(`${historyRoute}${fileID}`, {
+        const historyResponse = await axios.get(historyUrl(fileID), {
           withCredentials: true,
           headers: {
             Authorization: `Token ${token}`,
@@ -228,12 +271,15 @@ export default function ViewFile({
       }
     };
 
-    if (receiver_username) {
-      getUsernameSuggestion();
-    }
+    const timer = setTimeout(() => {
+      if (receiver_username) {
+        getUsernameSuggestion();
+      }
+    }, 400);
 
     return () => {
-      isMounted = false; // Cleanup to prevent memory leaks
+      isMounted = false;
+      clearTimeout(timer);
     };
   }, [receiver_username, token]);
 
@@ -327,6 +373,71 @@ export default function ViewFile({
         position: "top-center",
       });
       setIsForwarding(false);
+    }
+  };
+
+  const handleReturn = async () => {
+    if (!remarks?.trim()) {
+      notifications.show({
+        title: "Missing information",
+        message: "Return remarks are required.",
+        color: "red",
+        position: "top-center",
+      });
+      return;
+    }
+
+    setIsReturning(true);
+    try {
+      const formData = new FormData();
+      if (files && files.length > 0) {
+        files.forEach((fileItem, index) => {
+          const fileAttachment =
+            fileItem instanceof File
+              ? fileItem
+              : new File([fileItem], `uploaded_file_${index}`, {
+                  type: "application/octet-stream",
+                });
+          formData.append("files", fileAttachment);
+        });
+      }
+      formData.append("remarks", remarks);
+
+      const response = await axios.post(
+        `${amendFileRoute}${fileID}/`,
+        formData,
+        {
+          headers: {
+            Authorization: `Token ${token}`,
+          },
+        },
+      );
+
+      if (response.status === 201) {
+        notifications.show({
+          title: "File returned successfully",
+          message: "The file has been returned to the previous sender.",
+          color: "green",
+          position: "top-center",
+        });
+        setActiveSection(null);
+        setRemarks("");
+        setFiles(null);
+        updateFiles?.();
+        onBack?.();
+      }
+    } catch (err) {
+      const detail =
+        err.response?.data?.detail ||
+        "Failed to return file. Please try again.";
+      notifications.show({
+        title: "Return failed",
+        message: String(detail),
+        color: "red",
+        position: "top-center",
+      });
+    } finally {
+      setIsReturning(false);
     }
   };
 
@@ -765,7 +876,7 @@ export default function ViewFile({
           <Box>
             <Group position="apart" mb="xs">
               <Text weight={500} size="sm">
-                <InfoCircle
+                <Info
                   size={16}
                   style={{ marginRight: "5px", verticalAlign: "text-bottom" }}
                 />
@@ -965,7 +1076,30 @@ export default function ViewFile({
         spacing={isMobile ? "md" : "xl"}
         style={{ flexWrap: "wrap" }}
       >
+        {file?.uploader === currentUser && !isArchived && (
+          <Button
+            leftIcon={<Trash size={20} />}
+            onClick={handleArchiveAsOwner}
+            color="orange"
+            radius="md"
+            fullWidth={isMobile}
+          >
+            Archive
+          </Button>
+        )}
         {/* Only show forward button if not archived and current user is the latest receiver */}
+        {shouldShowForwardButton && (
+          <Button
+            leftIcon={<ArrowsClockwise size={20} />}
+            onClick={() => toggleSection("return")}
+            disabled={loading}
+            color="grape"
+            radius="md"
+            fullWidth={isMobile}
+          >
+            {activeSection === "return" ? "Close" : "Return"}
+          </Button>
+        )}
         {shouldShowForwardButton && (
           <Button
             leftIcon={<PaperPlaneTilt size={20} />}
@@ -1117,6 +1251,61 @@ export default function ViewFile({
               radius="md"
             >
               Forward File
+            </Button>
+          </Group>
+        </Paper>
+      )}
+
+      {activeSection === "return" && (
+        <Paper
+          shadow="xs"
+          p={isMobile ? "md" : "lg"}
+          mt="xl"
+          radius="md"
+          withBorder
+          style={{ backgroundColor: "#F9FAFB" }}
+        >
+          <Title order={4} mb="md">
+            Return File
+          </Title>
+          <Textarea
+            label="Return Remarks"
+            placeholder="Enter return comments (required)"
+            value={remarks}
+            onChange={(e) => setRemarks(e.currentTarget.value)}
+            mb="xs"
+            minRows={3}
+            required
+          />
+          <FileInput
+            label="Attach file (optional)"
+            placeholder="Upload file"
+            accept="application/pdf,image/jpeg,image/png"
+            icon={<Upload size={16} />}
+            value={files}
+            onChange={handleFileChange}
+            mb="md"
+            multiple
+          />
+          <Group position="right">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setActiveSection(null);
+                setIsReturning(false);
+              }}
+              radius="md"
+            >
+              Cancel
+            </Button>
+            <Button
+              color="grape"
+              onClick={handleReturn}
+              loading={isReturning}
+              disabled={!remarks?.trim()}
+              radius="md"
+            >
+              Return File
             </Button>
           </Group>
         </Paper>

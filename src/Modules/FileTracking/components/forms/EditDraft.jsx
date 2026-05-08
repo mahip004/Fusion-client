@@ -23,8 +23,8 @@ import {
   createFileRoute,
   designationsRoute,
   getUsernameRoute,
-} from "../../../routes/filetrackingRoutes";
-import { host } from "../../../routes/globalRoutes";
+  host,
+} from "../../services/api";
 
 // eslint-disable-next-line react/prop-types
 export default function EditDraft({ file, onBack, deleteDraft }) {
@@ -86,26 +86,41 @@ export default function EditDraft({ file, onBack, deleteDraft }) {
       }
     };
 
-    if (receiver_username) {
-      getUsernameSuggestion();
-    }
+    const timer = setTimeout(() => {
+      if (receiver_username) {
+        getUsernameSuggestion();
+      }
+    }, 400);
 
     return () => {
-      isMounted = false; // Cleanup to prevent memory leaks
+      isMounted = false;
+      clearTimeout(timer);
     };
   }, [receiver_username, token]);
   const files = [attachedFile];
   const handleCreateFile = async () => {
+    if (
+      !title?.trim() ||
+      !description?.trim() ||
+      !receiver_username?.trim() ||
+      !receiver_designation
+    ) {
+      notifications.show({
+        title: "Incomplete Form",
+        message:
+          "Please fill out all required fields (title, description, recipient, and receiver designation).",
+        color: "red",
+        position: "top-center",
+      });
+      return;
+    }
     try {
       const formData = new FormData();
-      files.forEach((fileItem, index) => {
-        const fileAttachment =
-          fileItem instanceof File
-            ? fileItem
-            : new File([fileItem], `uploaded_file_${index}`, {
-                type: "application/octet-stream",
-              });
-        formData.append("files", fileAttachment); // Append each file
+      files.forEach((fileItem) => {
+        // Keep existing server file if unchanged; upload only newly selected File objects.
+        if (fileItem instanceof File) {
+          formData.append("files", fileItem);
+        }
       });
       formData.append("subject", title);
       formData.append("description", description);
@@ -113,6 +128,7 @@ export default function EditDraft({ file, onBack, deleteDraft }) {
       formData.append("receiver_username", receiver_username);
       formData.append("receiver_designation", receiver_designation);
       formData.append("src_module", module);
+      formData.append("remarks", remarks || "");
       const response = await axios.post(`${createFileRoute}`, formData, {
         headers: {
           Authorization: `Token ${token}`,
@@ -129,7 +145,19 @@ export default function EditDraft({ file, onBack, deleteDraft }) {
         onBack();
       }
     } catch (err) {
-      console.log(err);
+      const detail =
+        err.response?.data?.detail ||
+        err.response?.data?.message ||
+        (typeof err.response?.data === "string" ? err.response.data : null) ||
+        err.message ||
+        "Could not send draft.";
+      notifications.show({
+        title: "Send failed",
+        message: String(detail),
+        color: "red",
+        position: "top-center",
+      });
+      console.error(err);
     }
   };
   const fetchRoles = async () => {

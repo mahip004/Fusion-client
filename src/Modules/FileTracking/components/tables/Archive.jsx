@@ -31,17 +31,14 @@ import {
   MagnifyingGlass,
   ArrowClockwise,
   FileText,
-  FolderNotch,
+  Folder,
 } from "@phosphor-icons/react";
 import axios from "axios";
 import { useSelector } from "react-redux";
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import View from "./ViewFile";
-import {
-  getArchiveRoute,
-  unArchiveRoute,
-} from "../../../routes/filetrackingRoutes";
+import View from "../common/ViewFile";
+import { getArchiveRoute, unArchiveRoute } from "../../services/api";
 
 export default function ArchiveFiles() {
   const [files, setFiles] = useState([]);
@@ -224,7 +221,7 @@ export default function ArchiveFiles() {
       return (
         <Center style={{ height: "200px" }}>
           <Stack align="center" spacing="xs">
-            <FolderNotch size={48} color={theme.colors.gray[5]} />
+            <Folder size={48} color={theme.colors.gray[5]} />
             <Text c="dimmed" size="lg">
               No archived files found!
             </Text>
@@ -336,7 +333,7 @@ export default function ArchiveFiles() {
       return (
         <Center style={{ height: "200px" }}>
           <Stack align="center" spacing="xs">
-            <FolderNotch size={48} color={theme.colors.gray[5]} />
+            <Folder size={48} color={theme.colors.gray[5]} />
             <Text color="dimmed" size="lg">
               No archived files found
             </Text>
